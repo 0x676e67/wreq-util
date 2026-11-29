@@ -17,15 +17,17 @@ rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
-default = ["emulation"]
+default = ["emulation", "tokio-rt"]
 
 tokio-rt = ["wreq/tokio-rt"]
 compio-rt = ["wreq/compio-rt"]
 
-emulation = ["dep:typed-builder", "dep:brotli", "dep:flate2", "dep:zstd"]
+emulation = ["dep:typed-builder", "dep:brotli", "dep:flate2", "dep:zstd", "wreq/http2"]
 emulation-serde = ["dep:serde"]
 emulation-compression = []
 emulation-chromium-pki = ["emulation", "dep:chromium-roots", "wreq/chromium-roots"]
+
+doh = ["dep:hickory-proto", "dep:lru", "dep:futures-util", "dep:tokio", "tokio?/sync"]
 
 tower-delay = ["dep:tower", "dep:pin-project-lite", "tokio/time"]
 
@@ -40,6 +42,11 @@ tokio = { version = "1.52.1", default-features = false, optional = true }
 tower = { version = "0.5.2", default-features = false, optional = true }
 typed-builder = { version = "0.23.2", optional = true }
 pin-project-lite = { version = "0.2.17", optional = true }
+
+## DNS-over-HTTPS
+hickory-proto = { version = "0.26.0", default-features = false, features = ["std"], optional = true }
+lru = { version = "0.19.0", optional = true }
+futures-util = { version = "0.3.31", default-features = false, optional = true }
 
 ## Compression algorithms
 brotli = { version = "9.0.0", optional = true }
@@ -62,6 +69,12 @@ hyper-util = { version = "0.1.20", features = [
     "tokio",
 ] }
 http = "1"
+http-body-util = "0.1"
+
+[[test]]
+name = "doh"
+path = "tests/doh.rs"
+required-features = ["doh"]
 
 [lib]
 doctest = false
@@ -97,6 +110,9 @@ path = "examples/tower_delay.rs"
 required-features = ["tower-delay"]
 
 [patch.crates-io]
-wreq = { git = "https://github.com/0x676e67/wreq", rev = "cd76bcdf1307153de289d34e072528bdf0510a3b" }
-btls = { git = "https://github.com/0x676e67/btls", rev = "129887582a538b8f4dcf371d15c953335312ca37" }
-btls-sys = { git = "https://github.com/0x676e67/btls", rev = "129887582a538b8f4dcf371d15c953335312ca37" }
+wreq = { git = "https://github.com/LeenHawk/wreq", rev = "efa3326a22a318efdae1b647e8b67eb71bec7ddb" }
+btls = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }
+btls-sys = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }
+tokio-btls = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }
+http2 = { git = "https://github.com/0x676e67/http2", rev = "3219d38910c22105ea7fc5464696f26589432e9c" }
+netty = { git = "https://github.com/0x676e67/netty", rev = "314db585d85e7ea9c15535f458e7324b800fc702" }

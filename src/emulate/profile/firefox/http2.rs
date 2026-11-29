@@ -1,9 +1,14 @@
-macro_rules! headers_stream_dependency {
+macro_rules! headers_priority {
     (1) => {
-        StreamDependency::new(StreamId::zero(), 41, false)
+        HeadersPriority::new(HeadersDependency::Root, 41, false)
     };
+    // Stream 13 is declared in `priorities` and sits below `initial_stream_id`.
     (2) => {
-        StreamDependency::new(StreamId::from(13), 41, false)
+        HeadersPriority::new(
+            HeadersDependency::Declared(StreamId::from(13).into()),
+            41,
+            false,
+        )
     };
 }
 
@@ -52,14 +57,14 @@ macro_rules! http2_options {
             .initial_stream_id(3)
             .header_table_size(65536)
             .enable_push(false)
-            .headers_stream_dependency(headers_stream_dependency!(1))
+            .headers_priority(headers_priority!(1))
             .build()
     };
     (2) => {
         http2_options!(@base Http2Options::builder())
             .initial_stream_id(15)
             .header_table_size(65536)
-            .headers_stream_dependency(headers_stream_dependency!(2))
+            .headers_priority(headers_priority!(2))
             .priorities(
                 Priorities::builder()
                     .extend([
@@ -98,7 +103,7 @@ macro_rules! http2_options {
             .header_table_size(65536)
             .enable_push(false)
             .max_concurrent_streams(0)
-            .headers_stream_dependency(headers_stream_dependency!(1))
+            .headers_priority(headers_priority!(1))
             .build()
     };
     (4) => {
@@ -107,7 +112,7 @@ macro_rules! http2_options {
             .header_table_size(4096)
             .enable_push(false)
             .initial_window_size(32768)
-            .headers_stream_dependency(headers_stream_dependency!(1))
+            .headers_priority(headers_priority!(1))
             .build()
     };
 }
