@@ -13,12 +13,12 @@ use wreq::{
     Group,
     header::{ACCEPT, ACCEPT_LANGUAGE, HeaderMap, HeaderName, HeaderValue, USER_AGENT},
     http2::{
-        Http2Options, Priorities, Priority, PseudoId, PseudoOrder, SettingId, SettingsOrder,
-        StreamDependency, StreamId,
+        HeadersDependency, HeadersPriority, Http2Options, Priorities, Priority, PseudoId,
+        PseudoOrder, SettingId, SettingsOrder, StreamDependency, StreamId,
     },
     tls::{
-        AlpnProtocol, AlpsProtocol, ExtensionType, KeyShare, TlsOptions, TlsVersion,
-        compress::CertificateCompressor,
+        AlpnProtocol, AlpsProtocol, EchGrease, EchGreaseAead, ExtensionType, KeyShare, Tls13Cipher,
+        TlsOptions, TlsVersion, compress::CertificateCompressor,
     },
 };
 
@@ -44,4 +44,19 @@ fn build_standard_emulation(
     }
 
     builder.build(Group::new(group))
+}
+
+/// TLS 1.3 suites in the order BoringSSL picks when AES hardware is present.
+///
+/// Profiles that used `aes_hw_override(true)` got this order on every machine,
+/// so it is now spelled out instead of following the local CPU.
+const TLS13_AES_FIRST: &[Tls13Cipher] = &[
+    Tls13Cipher::AES_128_GCM_SHA256,
+    Tls13Cipher::AES_256_GCM_SHA384,
+    Tls13Cipher::CHACHA20_POLY1305_SHA256,
+];
+
+/// ECH GREASE as BoringSSL sends it with AES hardware present.
+fn boringssl_ech_grease(enabled: bool) -> Option<EchGrease> {
+    enabled.then_some(EchGrease::Aead(EchGreaseAead::AES_128_GCM))
 }

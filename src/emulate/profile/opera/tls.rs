@@ -87,10 +87,10 @@ impl From<OperaTlsConfig> for TlsOptions {
             .max_tls_version(TlsVersion::TLS_1_3)
             .permute_extensions(val.permute_extensions)
             .pre_shared_key(val.pre_shared_key)
-            .enable_ech_grease(val.enable_ech_grease)
+            .ech_grease(boringssl_ech_grease(val.enable_ech_grease))
             .alps_protocols([val.alps_protos])
             .alps_use_new_codepoint(val.alps_use_new_codepoint)
-            .aes_hw_override(true)
+            .tls13_cipher_list(TLS13_AES_FIRST)
             .certificate_compressors(CERTIFICATE_COMPRESSORS)
             .build()
     }
