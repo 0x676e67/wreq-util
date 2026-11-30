@@ -1,10 +1,10 @@
 //! WebSocket handshakes and message streams for [`wreq::Client`].
 //!
 //! ```no_run
-//! use wreq_util::ws::{WebSocketExt, message::Message};
+//! use wreq_util::{WebSocketExt, ws::message::Message};
 //!
 //! # async fn run(client: &wreq::Client) -> Result<(), wreq_util::ws::Error> {
-//! let response = WebSocketExt::websocket(client, "wss://example.com/echo").send().await?;
+//! let response = client.websocket("wss://example.com/echo").send().await?;
 //! let mut socket = response.into_websocket().await?;
 //! socket.send(Message::text("hello")).await?;
 //! # Ok(())
@@ -53,7 +53,10 @@ pub fn websocket<U: IntoUri>(uri: U) -> WebSocketRequestBuilder {
     WebSocketExt::websocket(&Client::new(), uri)
 }
 
-/// Adds WebSocket handshakes to an existing [`Client`].
+/// Adds `client.websocket(uri)` to an existing [`Client`].
+///
+/// If the older `wreq/ws` feature is also enabled, the client's inherent method takes
+/// precedence. Call `WebSocketExt::websocket(&client, uri)` to select this implementation.
 pub trait WebSocketExt {
     /// Starts a handshake using this client's settings and connection pool.
     fn websocket<U: IntoUri>(&self, uri: U) -> WebSocketRequestBuilder;

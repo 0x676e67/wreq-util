@@ -23,4 +23,4 @@ use http2 as _;
 #[cfg(feature = "emulation")]
 pub use self::emulate::{Emulation, Platform, Profile};
 #[cfg(feature = "ws")]
-pub use self::ws::websocket;
+pub use self::ws::{WebSocketExt, websocket};

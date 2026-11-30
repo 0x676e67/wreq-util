@@ -1,19 +1,39 @@
-use wreq::{Client, Version};
-use wreq_util::ws::{Error, WebSocketExt, message::Message};
+use futures_util::{SinkExt, StreamExt, TryStreamExt};
+use wreq::{Version, header};
+use wreq_util::ws::message::Message;
 
 #[tokio::main]
-async fn main() -> Result<(), Error> {
-    // The local HTTP/2 server must enable extended CONNECT.
-    let client = Client::builder().http2_only().build()?;
-    let response = WebSocketExt::websocket(&client, "ws://127.0.0.1:3000/ws")
+async fn main() -> wreq_util::ws::Result<()> {
+    // Use the API you're already familiar with
+    let resp = wreq_util::websocket("wss://127.0.0.1:3000/ws")
         .version(Version::HTTP_2)
+        .header(header::USER_AGENT, env!("CARGO_PKG_NAME"))
+        .read_buffer_size(1024 * 1024)
         .send()
         .await?;
-    let mut websocket = response.into_websocket().await?;
-    websocket.send(Message::text("Hello over HTTP/2!")).await?;
 
-    if let Some(message) = websocket.recv().await.transpose()? {
-        println!("{message:?}");
+    assert_eq!(resp.version(), http::Version::HTTP_2);
+
+    let websocket = resp.into_websocket().await?;
+    if let Some(protocol) = websocket.protocol() {
+        println!("WebSocket subprotocol: {:?}", protocol);
     }
+
+    let (mut tx, mut rx) = websocket.split();
+
+    tokio::spawn(async move {
+        for i in 1..11 {
+            if let Err(err) = tx.send(Message::text(format!("Hello, World! #{i}"))).await {
+                eprintln!("failed to send message: {err}");
+            }
+        }
+    });
+
+    while let Some(message) = rx.try_next().await? {
+        if let Message::Text(text) = message {
+            println!("received: {text}");
+        }
+    }
+
     Ok(())
 }

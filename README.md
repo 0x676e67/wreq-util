@@ -59,18 +59,17 @@ async fn main() -> wreq::Result<()> {
 
 ## WebSocket
 
-Enable `ws` on `wreq-util` to open a WebSocket. To reuse a configured client,
-pass it to `WebSocketExt::websocket`. This also selects the util implementation
-when another dependency enables the older `wreq/ws` feature.
+To migrate an existing client, move the `ws` feature from `wreq` to `wreq-util`
+and import `wreq_util::WebSocketExt`. Existing `client.websocket(uri)` calls
+then use the extension trait. Import any WebSocket message or error types from
+`wreq_util::ws`.
 
 ```rust
 use wreq::Client;
-use wreq_util::ws::{WebSocketExt, message::Message};
+use wreq_util::{WebSocketExt, ws::message::Message};
 
 async fn echo(client: &Client) -> wreq_util::ws::Result<()> {
-    let response = WebSocketExt::websocket(client, "wss://echo.websocket.org")
-        .send()
-        .await?;
+    let response = client.websocket("wss://echo.websocket.org").send().await?;
     let mut socket = response.into_websocket().await?;
     socket.send(Message::text("hello")).await?;
     if let Some(message) = socket.recv().await {
@@ -79,6 +78,10 @@ async fn echo(client: &Client) -> wreq_util::ws::Result<()> {
     Ok(())
 }
 ```
+
+If another dependency still enables `wreq/ws`, Rust selects the client's
+inherent method. Use `WebSocketExt::websocket(&client, uri)` while both features
+are enabled.
 
 `wreq_util::websocket(uri)` creates a client for a single connection. The
 handshake defaults to HTTP/1.1. Enable `http2` and set
