@@ -17,6 +17,7 @@ See the [crate documentation](https://docs.rs/wreq-util/latest/wreq_util) for mo
 
 - **Emulation** various mainstream browsers (Chrome, Firefox, Safari, Opera, OkHttp) and their versions.
 - **Delay/JitterDelay**: Add fixed or jittered delays to HTTP [request](https://docs.rs/http/latest/http/request/index.html) with customizable strategies and predicates.
+- **WebSocket** connections over HTTP/1.1 and HTTP/2, enabled by the `ws` feature.
 
 Chrome 150 and newer advertise ML-DSA signature algorithms. Chrome 152 and newer
 also enable signature algorithm GREASE and send an empty `trust_anchors`
@@ -55,6 +56,35 @@ async fn main() -> wreq::Result<()> {
     Ok(())
 }
 ```
+
+## WebSocket
+
+Enable `ws` on `wreq-util` to open a WebSocket. To reuse a configured client,
+pass it to `WebSocketExt::websocket`. This also selects the util implementation
+when another dependency enables the older `wreq/ws` feature.
+
+```rust
+use wreq::Client;
+use wreq_util::ws::{WebSocketExt, message::Message};
+
+async fn echo(client: &Client) -> wreq_util::ws::Result<()> {
+    let response = WebSocketExt::websocket(client, "wss://echo.websocket.org")
+        .send()
+        .await?;
+    let mut socket = response.into_websocket().await?;
+    socket.send(Message::text("hello")).await?;
+    if let Some(message) = socket.recv().await {
+        println!("{:?}", message?);
+    }
+    Ok(())
+}
+```
+
+`wreq_util::websocket(uri)` creates a client for a single connection. The
+handshake defaults to HTTP/1.1. Enable `http2` and set
+`.version(wreq::Version::HTTP_2)` to use Extended CONNECT with a server that
+supports it. The default `emulation` feature already enables `http2`.
+`ws-json` adds JSON message helpers and `ws-query` adds request query parameters.
 
 ## License
 

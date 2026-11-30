@@ -13,6 +13,14 @@ pub mod emulate;
 #[cfg(feature = "emulation")]
 mod rand;
 pub mod tower;
+#[cfg(feature = "ws")]
+#[cfg_attr(docsrs, doc(cfg(feature = "ws")))]
+pub mod ws;
+
+#[cfg(all(feature = "http2", not(feature = "ws")))]
+use http2 as _;
 
 #[cfg(feature = "emulation")]
 pub use self::emulate::{Emulation, Platform, Profile};
+#[cfg(feature = "ws")]
+pub use self::ws::websocket;
