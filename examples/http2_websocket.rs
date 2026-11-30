@@ -5,7 +5,7 @@ use wreq_util::ws::message::Message;
 #[tokio::main]
 async fn main() -> wreq_util::ws::Result<()> {
     // Use the API you're already familiar with
-    let resp = wreq_util::websocket("wss://127.0.0.1:3000/ws")
+    let resp = wreq_util::websocket("wss://pingly.us.kg/api/websocket")
         .version(Version::HTTP_2)
         .header(header::USER_AGENT, env!("CARGO_PKG_NAME"))
         .read_buffer_size(1024 * 1024)
