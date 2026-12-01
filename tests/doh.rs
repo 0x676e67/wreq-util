@@ -9,7 +9,7 @@ use std::{
 };
 
 use hickory_proto::{
-    op::{Message, OpCode},
+    op::{Message, OpCode, ResponseCode},
     rr::{RData, Record, RecordType, rdata::A},
 };
 use http_body_util::BodyExt;
@@ -18,10 +18,9 @@ use wreq::{
     Client,
     dns::{Name, Resolve},
 };
-use wreq_util::dns::DohResolver;
+use wreq_util::dns::{DohResolver, DohResolverBuilder};
 
-/// Answers A queries for `app.test.` with 127.0.0.1 and returns an empty answer
-/// for everything else.
+/// Resolves `app.test.`, returns NXDOMAIN for `missing.test.`, and NODATA otherwise.
 fn doh_server(hits: Arc<AtomicUsize>) -> server::Server {
     server::http(move |req| {
         let hits = hits.clone();
@@ -46,6 +45,8 @@ fn doh_server(hits: Arc<AtomicUsize>) -> server::Server {
                     300,
                     RData::A(A(Ipv4Addr::LOCALHOST)),
                 ));
+            } else if query.name().to_ascii() == "missing.test." {
+                response.metadata.response_code = ResponseCode::NXDomain;
             }
             response.add_query(query);
 
@@ -57,14 +58,12 @@ fn doh_server(hits: Arc<AtomicUsize>) -> server::Server {
     })
 }
 
-fn resolver(doh: &server::Server, strict: bool) -> DohResolver {
+fn resolver_builder(doh: &server::Server) -> DohResolverBuilder {
     // `doh.test` only resolves through the bootstrap address.
     DohResolver::builder()
         .endpoint(format!("http://doh.test:{}/dns-query", doh.addr().port()))
         .bootstrap([IpAddr::V4(Ipv4Addr::LOCALHOST)])
-        .strict(strict)
-        .build()
-        .unwrap()
+        .client_builder(Client::builder().no_proxy())
 }
 
 #[tokio::test]
@@ -72,7 +71,7 @@ async fn resolves_and_caches() {
     let hits = Arc::new(AtomicUsize::new(0));
     let doh = doh_server(hits.clone());
     let app = server::http(|_| async { http::Response::new("ok".into()) });
-    let resolver = resolver(&doh, true);
+    let resolver = resolver_builder(&doh).build().unwrap();
     let url = format!("http://app.test:{}/", app.addr().port());
 
     // Separate clients do not share a connection pool, so each request has to
@@ -94,7 +93,7 @@ async fn resolves_and_caches() {
 async fn concurrent_lookups_share_one_query() {
     let hits = Arc::new(AtomicUsize::new(0));
     let doh = doh_server(hits.clone());
-    let resolver = resolver(&doh, true);
+    let resolver = resolver_builder(&doh).build().unwrap();
 
     let mut lookups = tokio::task::JoinSet::new();
     for _ in 0..8 {
@@ -120,29 +119,47 @@ fn failing_server(hits: Arc<AtomicUsize>) -> server::Server {
 }
 
 #[tokio::test]
-async fn failed_queries_are_not_cached() {
+async fn returns_doh_error_by_default_and_retries() {
     let hits = Arc::new(AtomicUsize::new(0));
     let doh = failing_server(hits.clone());
-    let resolver = resolver(&doh, true);
+    let resolver = resolver_builder(&doh).build().unwrap();
 
-    assert!(resolver.resolve(Name::from("app.test")).await.is_err());
-    assert!(resolver.resolve(Name::from("app.test")).await.is_err());
+    for _ in 0..2 {
+        let error = resolver
+            .resolve(Name::from("localhost"))
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "DoH server returned status 503 Service Unavailable"
+        );
+    }
     assert_eq!(hits.load(Ordering::SeqCst), 4);
 }
 
 #[tokio::test]
-async fn falls_back_to_system_dns() {
+async fn uses_configured_fallback_without_caching_its_answer() {
     let hits = Arc::new(AtomicUsize::new(0));
     let doh = failing_server(hits.clone());
+    let fallback_hits = Arc::new(AtomicUsize::new(0));
+    let fallback_server = doh_server(fallback_hits.clone());
+    let fallback = resolver_builder(&fallback_server)
+        .cache_size(0)
+        .build()
+        .unwrap();
+    let resolver = resolver_builder(&doh).fallback(fallback).build().unwrap();
 
-    let addrs: Vec<_> = resolver(&doh, false)
-        .resolve(Name::from("localhost"))
-        .await
-        .unwrap()
-        .collect();
-    assert!(addrs.iter().all(|addr| addr.ip().is_loopback()));
-    assert!(!addrs.is_empty());
-    assert_eq!(hits.load(Ordering::SeqCst), 2);
+    for _ in 0..2 {
+        let addrs: Vec<_> = resolver
+            .resolve(Name::from("app.test"))
+            .await
+            .unwrap()
+            .collect();
+        assert_eq!(addrs, [(Ipv4Addr::LOCALHOST, 0).into()]);
+    }
+    assert_eq!(hits.load(Ordering::SeqCst), 4);
+    assert_eq!(fallback_hits.load(Ordering::SeqCst), 4);
 }
 
 #[tokio::test]
@@ -150,8 +167,15 @@ async fn no_fallback_for_missing_names() {
     let hits = Arc::new(AtomicUsize::new(0));
     let doh = doh_server(hits.clone());
 
-    // The DoH server answers with no records, so the system resolver must not
-    // be asked even though `localhost` would resolve there.
-    let result = resolver(&doh, false).resolve(Name::from("localhost")).await;
-    assert!(result.is_err());
+    let fallback_hits = Arc::new(AtomicUsize::new(0));
+    let fallback_server = failing_server(fallback_hits.clone());
+    let fallback = resolver_builder(&fallback_server).build().unwrap();
+    let resolver = resolver_builder(&doh).fallback(fallback).build().unwrap();
+
+    for name in ["missing.test", "empty.test"] {
+        let error = resolver.resolve(Name::from(name)).await.err().unwrap();
+        assert_eq!(error.to_string(), format!("no addresses found for {name}"));
+    }
+    assert_eq!(hits.load(Ordering::SeqCst), 4);
+    assert_eq!(fallback_hits.load(Ordering::SeqCst), 0);
 }
