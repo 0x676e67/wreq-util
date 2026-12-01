@@ -110,7 +110,7 @@ path = "examples/tower_delay.rs"
 required-features = ["tower-delay"]
 
 [patch.crates-io]
-wreq = { git = "https://github.com/LeenHawk/wreq", rev = "efa3326a22a318efdae1b647e8b67eb71bec7ddb" }
+wreq = { git = "https://github.com/0x676e67/wreq", rev = "b4114057bd7d5e0c1880ceab545bf726471de130" }
 btls = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }
 btls-sys = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }
 tokio-btls = { git = "https://github.com/0x676e67/btls", rev = "8879c026b548c25441f83ff58b39d7e22ba1b5b1" }

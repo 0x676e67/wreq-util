@@ -16,7 +16,7 @@ use lru::LruCache;
 use tokio::sync::OnceCell;
 use wreq::{
     Client, ClientBuilder, StatusCode, Uri,
-    dns::{Addrs, GaiResolver, Name, Resolve, Resolving},
+    dns::{Addrs, IntoResolve, Name, Resolve, Resolving},
     header::{ACCEPT, CONTENT_TYPE, HeaderValue},
 };
 
@@ -35,8 +35,8 @@ const DEFAULT_NEGATIVE_TTL: Duration = Duration::from_secs(30);
 ///
 /// Queries go through an internal [`Client`], so they use the same TLS stack as
 /// every other request. A and AAAA lookups run in parallel and the results are
-/// cached according to their TTL. If a query fails, the system resolver is
-/// used instead unless [`DohResolverBuilder::strict`] is set.
+/// cached according to their TTL. Query errors are returned to the caller by
+/// default. Use [`DohResolverBuilder::fallback`] to retry with another resolver.
 ///
 /// # Proxies
 ///
@@ -69,7 +69,7 @@ struct Inner {
     min_ttl: Duration,
     max_ttl: Duration,
     cache: Option<Mutex<Cache>>,
-    fallback: Option<GaiResolver>,
+    fallback: Option<Arc<dyn Resolve>>,
 }
 
 /// A builder for constructing a [`DohResolver`].
@@ -82,7 +82,7 @@ pub struct DohResolverBuilder {
     min_ttl: Duration,
     max_ttl: Duration,
     cache_size: usize,
-    strict: bool,
+    fallback: Option<Arc<dyn Resolve>>,
 }
 
 /// Each slot is filled once by the first query for that name.
@@ -108,7 +108,7 @@ impl DohResolver {
             min_ttl: DEFAULT_MIN_TTL,
             max_ttl: DEFAULT_MAX_TTL,
             cache_size: DEFAULT_CACHE_SIZE,
-            strict: false,
+            fallback: None,
         }
     }
 
@@ -215,8 +215,6 @@ impl Resolve for DohResolver {
                 &resolver.inner.fallback,
             ) {
                 (Ok(lookup), _) => lookup,
-                // Only fall back when DoH itself failed. A valid "no such name"
-                // answer is returned as-is, and fallback results are not cached.
                 (Err(_), Some(fallback)) => return fallback.resolve(name).await,
                 (Err(err), None) => return Err(err),
             };
@@ -399,8 +397,8 @@ impl DohResolverBuilder {
 
     /// Sets the addresses used to reach the DoH server.
     ///
-    /// When set, the endpoint host is never looked up. Without it, the host is
-    /// resolved with the system resolver, which sends that one name in plain text.
+    /// These addresses override the internal client's DNS resolver for the
+    /// endpoint host. Without them, the client resolves that host as usual.
     #[inline]
     pub fn bootstrap<I>(mut self, addrs: I) -> Self
     where
@@ -453,14 +451,27 @@ impl DohResolverBuilder {
         self
     }
 
-    /// Disables falling back to the system resolver when a DoH query fails.
+    /// Retries failed DoH queries with the supplied resolver.
     ///
-    /// By default a failed query (network error, timeout, HTTP error or a DNS
-    /// server failure) is retried with the system resolver, which sends the
-    /// name in plain text. In strict mode the error is returned instead.
+    /// By default, lookup errors are returned directly. When a fallback is
+    /// configured, its result is returned and is not stored in the DoH cache.
+    /// A valid negative or empty DoH answer skips the fallback.
+    ///
+    /// ```no_run
+    /// # fn main() -> Result<(), wreq_util::dns::BoxError> {
+    /// use wreq_util::dns::{DohProvider, DohResolver};
+    ///
+    /// let backup = DohResolver::builder().provider(DohProvider::Quad9).build()?;
+    /// let resolver = DohResolver::builder()
+    ///     .provider(DohProvider::Cloudflare)
+    ///     .fallback(backup)
+    ///     .build()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     #[inline]
-    pub fn strict(mut self, enabled: bool) -> Self {
-        self.strict = enabled;
+    pub fn fallback<R: IntoResolve>(mut self, resolver: R) -> Self {
+        self.fallback = Some(resolver.into_shared());
         self
     }
 
@@ -501,7 +512,7 @@ impl DohResolverBuilder {
                 min_ttl: self.min_ttl,
                 max_ttl: self.max_ttl,
                 cache,
-                fallback: (!self.strict).then(GaiResolver::new),
+                fallback: self.fallback,
             }),
         })
     }
