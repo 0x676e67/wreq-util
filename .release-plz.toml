@@ -1,4 +1,7 @@
 [workspace]
+# cargo-semver-checks builds a downstream crate where our development patches do not apply.
+# Re-enable once the required wreq features and APIs are available on crates.io.
+semver_check = false
 publish_features = ["tokio-rt"]
 release_always = false
 # Tag CI runs the full checks before publishing to crates.io.
