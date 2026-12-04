@@ -22,12 +22,24 @@ default = ["emulation", "tokio-rt"]
 tokio-rt = ["wreq/tokio-rt"]
 compio-rt = ["wreq/compio-rt"]
 
-emulation = ["dep:typed-builder", "dep:brotli", "dep:flate2", "dep:zstd", "wreq/http2"]
+emulation = ["dep:typed-builder", "dep:brotli", "dep:flate2", "dep:zstd", "http2"]
 emulation-serde = ["dep:serde"]
 emulation-compression = []
 emulation-chromium-pki = ["emulation", "dep:chromium-roots", "wreq/chromium-roots"]
 
 doh = ["dep:hickory-proto", "dep:lru", "dep:futures-util", "dep:tokio", "tokio?/sync"]
+
+ws = [
+    "dep:bytes",
+    "dep:http",
+    "dep:pin-project-lite",
+    "dep:tokio-tungstenite",
+    "dep:futures-util",
+    "futures-util/sink",
+]
+http2 = ["wreq/http2", "dep:http2"]
+ws-json = ["ws", "dep:serde", "dep:serde_json"]
+ws-query = ["ws", "dep:serde", "wreq/query"]
 
 tower-delay = ["dep:tower", "dep:pin-project-lite", "tokio/time"]
 
@@ -42,11 +54,18 @@ tokio = { version = "1.52.1", default-features = false, optional = true }
 tower = { version = "0.5.2", default-features = false, optional = true }
 typed-builder = { version = "0.23.2", optional = true }
 pin-project-lite = { version = "0.2.17", optional = true }
+futures-util = { version = "0.3.31", default-features = false, optional = true }
+
+## WebSocket
+bytes = { version = "1", optional = true }
+http = { version = "1", optional = true }
+http2 = { version = "0.5.17", optional = true }
+serde_json = { version = "1.0", optional = true }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"], optional = true }
 
 ## DNS-over-HTTPS
 hickory-proto = { version = "0.26.0", default-features = false, features = ["std"], optional = true }
 lru = { version = "0.19.0", optional = true }
-futures-util = { version = "0.3.31", default-features = false, optional = true }
 
 ## Compression algorithms
 brotli = { version = "9.0.0", optional = true }
@@ -55,6 +74,7 @@ zstd = { version = "0.14.3", optional = true }
 
 [dev-dependencies]
 wreq = "0.16.1"
+futures-util = { version = "0.3.31", default-features = false, features = ["std", "sink"] }
 serde_json = "1.0.151"
 tokio = { version = "1.48.0", features = ["full"] }
 hyper = { version = "1.10.1", default-features = false, features = [
@@ -75,6 +95,11 @@ http-body-util = "0.1"
 name = "doh"
 path = "tests/doh.rs"
 required-features = ["doh"]
+
+[[test]]
+name = "websocket"
+path = "tests/websocket.rs"
+required-features = ["ws", "tokio-rt"]
 
 [lib]
 doctest = false
@@ -108,6 +133,16 @@ required-features = ["emulation"]
 name = "tower_delay"
 path = "examples/tower_delay.rs"
 required-features = ["tower-delay"]
+
+[[example]]
+name = "http1_websocket"
+path = "examples/http1_websocket.rs"
+required-features = ["ws", "tokio-rt"]
+
+[[example]]
+name = "http2_websocket"
+path = "examples/http2_websocket.rs"
+required-features = ["ws", "http2", "tokio-rt"]
 
 [patch.crates-io]
 wreq = { git = "https://github.com/0x676e67/wreq", rev = "b4114057bd7d5e0c1880ceab545bf726471de130" }

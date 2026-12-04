@@ -17,6 +17,7 @@ See the [crate documentation](https://docs.rs/wreq-util/latest/wreq_util) for mo
 
 - **Emulation** various mainstream browsers (Chrome, Firefox, Safari, Opera, OkHttp) and their versions.
 - **Delay/JitterDelay**: Add fixed or jittered delays to HTTP [request](https://docs.rs/http/latest/http/request/index.html) with customizable strategies and predicates.
+- **WebSocket** connections over HTTP/1.1 and HTTP/2, enabled by the `ws` feature.
 
 Chrome 150 and newer advertise ML-DSA signature algorithms. Chrome 152 and newer
 also enable signature algorithm GREASE and send an empty `trust_anchors`
@@ -55,6 +56,38 @@ async fn main() -> wreq::Result<()> {
     Ok(())
 }
 ```
+
+## WebSocket
+
+To migrate an existing client, move the `ws` feature from `wreq` to `wreq-util`
+and import `wreq_util::WebSocketExt`. Existing `client.websocket(uri)` calls
+then use the extension trait. Import any WebSocket message or error types from
+`wreq_util::ws`.
+
+```rust
+use wreq::Client;
+use wreq_util::{WebSocketExt, ws::message::Message};
+
+async fn echo(client: &Client) -> wreq_util::ws::Result<()> {
+    let response = client.websocket("wss://echo.websocket.org").send().await?;
+    let mut socket = response.into_websocket().await?;
+    socket.send(Message::text("hello")).await?;
+    if let Some(message) = socket.recv().await {
+        println!("{:?}", message?);
+    }
+    Ok(())
+}
+```
+
+If another dependency still enables `wreq/ws`, Rust selects the client's
+inherent method. Use `WebSocketExt::websocket(&client, uri)` while both features
+are enabled.
+
+`wreq_util::websocket(uri)` creates a client for a single connection. The
+handshake defaults to HTTP/1.1. Enable `http2` and set
+`.version(wreq::Version::HTTP_2)` to use Extended CONNECT with a server that
+supports it. The default `emulation` feature already enables `http2`.
+`ws-json` adds JSON message helpers and `ws-query` adds request query parameters.
 
 ## License
 

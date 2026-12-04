@@ -56,7 +56,8 @@ jobs:
       - name: Tests
         run: | 
           set -euxo pipefail
-          cargo nextest run --workspace
+          cargo check --lib --no-default-features --features tokio-rt,ws
+          cargo nextest run --workspace --features ws-json,ws-query
 
   linux:
     name: Linux
