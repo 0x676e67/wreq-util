@@ -104,6 +104,8 @@ impl WebSocketRequestBuilder {
     }
 
     /// Selects the handshake version. HTTP/1.0 and HTTP/1.1 use HTTP/1.1 Upgrade.
+    /// The HTTP/1.1 response must include the [`Upgrade` token](https://www.rfc-editor.org/rfc/rfc6455#section-4.1)
+    /// in its `Connection` fields.
     /// HTTP/2 requires the `http2` feature and a server that enables
     /// [Extended CONNECT](https://www.rfc-editor.org/rfc/rfc8441#section-5).
     #[inline]
@@ -432,8 +434,8 @@ impl WebSocketResponse {
                 if status != StatusCode::SWITCHING_PROTOCOLS {
                     return Err(Error::upgrade(format!("unexpected status code: {status}")));
                 }
-                if !header_contains(headers, header::CONNECTION, "upgrade") {
-                    return Err(Error::upgrade("missing connection header"));
+                if !connection_has_upgrade(headers) {
+                    return Err(Error::upgrade("missing upgrade token in connection header"));
                 }
                 if !headers
                     .get(header::UPGRADE)
@@ -481,11 +483,12 @@ impl WebSocketResponse {
     }
 }
 
-fn header_contains(headers: &HeaderMap, key: HeaderName, value: &str) -> bool {
+fn connection_has_upgrade(headers: &HeaderMap) -> bool {
     headers
-        .get(key)
-        .and_then(|header| std::str::from_utf8(header.as_bytes()).ok())
-        .is_some_and(|header| header.to_ascii_lowercase().contains(value))
+        .get_all(header::CONNECTION)
+        .iter()
+        .flat_map(|value| value.as_bytes().split(|&byte| byte == b','))
+        .any(|token| token.trim_ascii().eq_ignore_ascii_case(b"upgrade"))
 }
 
 pin_project! {
