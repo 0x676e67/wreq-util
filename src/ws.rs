@@ -421,6 +421,8 @@ impl DerefMut for WebSocketResponse {
 
 impl WebSocketResponse {
     /// Validates the handshake and selected subprotocol, then opens the message stream.
+    /// HTTP/1.1 requires `101 Switching Protocols`. HTTP/2 Extended CONNECT accepts any
+    /// [2xx response](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.5).
     pub async fn into_websocket(self) -> Result<WebSocket> {
         let status = self.inner.status();
         let headers = self.inner.headers();
@@ -448,7 +450,7 @@ impl WebSocketResponse {
                     return Err(Error::upgrade(format!("invalid accept key: {accept:?}")));
                 }
             }
-            Version::HTTP_2 if status == StatusCode::OK => {}
+            Version::HTTP_2 if status.is_success() => {}
             Version::HTTP_2 => {
                 return Err(Error::upgrade(format!("unexpected status code: {status}")));
             }
