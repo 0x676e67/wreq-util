@@ -9,7 +9,7 @@ use tokio_tungstenite::{
     tungstenite::{Message as ServerMessage, handshake::derive_accept_key, protocol::Role},
 };
 use wreq::Client;
-use wreq_util::ws::{WebSocketExt, message::Message};
+use wreq_util::{WebSocketExt, ws::message::Message};
 
 use self::support::server;
 
@@ -78,7 +78,7 @@ async fn check_handshake_and_frames(version: Version) {
         #[cfg(feature = "http2")]
         Version::HTTP_2 => {
             let client = Client::builder().http2_only().build().unwrap();
-            WebSocketExt::websocket(&client, uri).version(version)
+            client.websocket(uri).version(version)
         }
         _ => unreachable!(),
     };
@@ -98,7 +98,8 @@ async fn check_handshake_and_frames(version: Version) {
 async fn mixed_case_wss_uses_https() {
     let client = Client::builder().no_proxy().build().unwrap();
     // Port zero forces a local connection error that carries the transport URI.
-    let error = WebSocketExt::websocket(&client, "WsS://127.0.0.1:0/Echo?q=One")
+    let error = client
+        .websocket("WsS://127.0.0.1:0/Echo?q=One")
         .send()
         .await
         .unwrap_err();
