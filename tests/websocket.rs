@@ -146,22 +146,62 @@ async fn invalid_write_buffer_sizes_return_a_builder_error() {
 
 #[tokio::test]
 async fn http1_accepts_upgrade_in_second_connection_field() {
-    http1_upgrade_with_connection("Connection: keep-alive\r\nConnection: other,\tUpGrAdE \t, last")
+    http1_upgrade_with_headers("Connection: keep-alive\r\nConnection: other,\tUpGrAdE \t, last")
         .await
         .unwrap();
 }
 
 #[tokio::test]
 async fn http1_rejects_x_upgrade_connection_token() {
-    let error = http1_upgrade_with_connection("Connection: x-upgrade")
+    let error = http1_upgrade_with_headers("Connection: x-upgrade")
         .await
         .unwrap_err();
     assert!(error.is_upgrade());
 }
 
-async fn http1_upgrade_with_connection(
-    connection_fields: &'static str,
-) -> wreq_util::ws::Result<()> {
+#[tokio::test]
+async fn http1_rejects_unnegotiated_extension() {
+    let error = http1_upgrade_with_headers(
+        "Connection: upgrade\r\nSec-WebSocket-Extensions: permessage-deflate",
+    )
+    .await
+    .unwrap_err();
+    assert!(error.is_upgrade());
+}
+
+#[cfg(feature = "http2")]
+#[tokio::test]
+async fn http2_rejects_unnegotiated_extension() {
+    let server = server::http_with_config(
+        |request| async move {
+            assert_eq!(request.method(), Method::CONNECT);
+            assert!(
+                !request
+                    .headers()
+                    .contains_key(header::SEC_WEBSOCKET_EXTENSIONS)
+            );
+            http::Response::builder()
+                .status(StatusCode::OK)
+                .header(header::SEC_WEBSOCKET_EXTENSIONS, "permessage-deflate")
+                .body(wreq::Body::default())
+                .unwrap()
+        },
+        |builder| {
+            builder.http2().enable_connect_protocol();
+        },
+    );
+    let client = Client::builder().http2_only().build().unwrap();
+    let response = client
+        .websocket(format!("ws://{}/", server.addr()))
+        .version(Version::HTTP_2)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.into_websocket().await.unwrap_err().is_upgrade());
+}
+
+async fn http1_upgrade_with_headers(headers: &'static str) -> wreq_util::ws::Result<()> {
     const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
     // Write the fields directly so the HTTP server cannot combine repeated lines.
     let server = server::low_level_with_response(move |_, stream| {
@@ -170,7 +210,7 @@ async fn http1_upgrade_with_connection(
             let response = format!(
                 "HTTP/1.1 101 Switching Protocols\r\n\
                  Upgrade: websocket\r\n\
-                 {connection_fields}\r\n\
+                 {headers}\r\n\
                  Sec-WebSocket-Accept: {accept}\r\n\r\n"
             );
             stream.write_all(response.as_bytes()).await.unwrap();

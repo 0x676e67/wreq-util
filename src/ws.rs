@@ -425,6 +425,10 @@ impl WebSocketResponse {
     /// Validates the handshake and selected subprotocol, then opens the message stream.
     /// HTTP/1.1 requires `101 Switching Protocols`. HTTP/2 Extended CONNECT accepts any
     /// [2xx response](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.5).
+    ///
+    /// The message stream supports no [WebSocket extensions](https://www.rfc-editor.org/rfc/rfc6455#section-9.1).
+    /// A `Sec-WebSocket-Extensions` response header causes an upgrade error even if the
+    /// request offered an extension through a custom header.
     pub async fn into_websocket(self) -> Result<WebSocket> {
         let status = self.inner.status();
         let headers = self.inner.headers();
@@ -457,6 +461,10 @@ impl WebSocketResponse {
                 return Err(Error::upgrade(format!("unexpected status code: {status}")));
             }
             version => return Err(Error::upgrade(format!("unsupported version: {version:?}"))),
+        }
+
+        if headers.contains_key(header::SEC_WEBSOCKET_EXTENSIONS) {
+            return Err(Error::upgrade("unsupported WebSocket extension"));
         }
 
         let protocol = headers.get(header::SEC_WEBSOCKET_PROTOCOL).cloned();
