@@ -313,6 +313,7 @@ impl WebSocketRequestBuilder {
     }
 
     /// Sends the handshake and returns the HTTP response for inspection.
+    /// The `ws` and `wss` URI schemes select HTTP and HTTPS respectively, regardless of case.
     /// Call [`WebSocketResponse::into_websocket`] to validate it and exchange messages.
     pub async fn send(self) -> Result<WebSocketResponse> {
         let (client, request) = self.inner.build_split();
@@ -325,9 +326,9 @@ impl WebSocketRequestBuilder {
         }
 
         let uri = request.uri_mut();
-        let scheme = match uri.scheme_str() {
-            Some("ws") => Some(Scheme::HTTP),
-            Some("wss") => Some(Scheme::HTTPS),
+        let scheme = match uri.scheme() {
+            Some(scheme) if scheme == "ws" => Some(Scheme::HTTP),
+            Some(scheme) if scheme == "wss" => Some(Scheme::HTTPS),
             _ => None,
         };
         if let Some(scheme) = scheme {
