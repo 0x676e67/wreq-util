@@ -143,3 +143,45 @@ async fn invalid_write_buffer_sizes_return_a_builder_error() {
         .unwrap_err();
     assert!(err.is_builder());
 }
+
+#[tokio::test]
+async fn http1_accepts_upgrade_in_second_connection_field() {
+    http1_upgrade_with_connection("Connection: keep-alive\r\nConnection: other,\tUpGrAdE \t, last")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn http1_rejects_x_upgrade_connection_token() {
+    let error = http1_upgrade_with_connection("Connection: x-upgrade")
+        .await
+        .unwrap_err();
+    assert!(error.is_upgrade());
+}
+
+async fn http1_upgrade_with_connection(
+    connection_fields: &'static str,
+) -> wreq_util::ws::Result<()> {
+    const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
+    // Write the fields directly so the HTTP server cannot combine repeated lines.
+    let server = server::low_level_with_response(move |_, stream| {
+        Box::new(async move {
+            let accept = derive_accept_key(KEY.as_bytes());
+            let response = format!(
+                "HTTP/1.1 101 Switching Protocols\r\n\
+                 Upgrade: websocket\r\n\
+                 {connection_fields}\r\n\
+                 Sec-WebSocket-Accept: {accept}\r\n\r\n"
+            );
+            stream.write_all(response.as_bytes()).await.unwrap();
+        })
+    });
+    wreq_util::websocket(format!("ws://{}/", server.addr()))
+        .accept_key(KEY)
+        .send()
+        .await
+        .unwrap()
+        .into_websocket()
+        .await?;
+    Ok(())
+}
