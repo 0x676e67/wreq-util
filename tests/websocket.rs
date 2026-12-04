@@ -18,16 +18,22 @@ use self::support::server;
 
 #[tokio::test]
 async fn http1_upgrade_and_frames() {
-    check_handshake_and_frames(Version::HTTP_11).await;
+    check_handshake_and_frames(Version::HTTP_11, StatusCode::SWITCHING_PROTOCOLS).await;
 }
 
 #[cfg(feature = "http2")]
 #[tokio::test]
 async fn http2_extended_connect_and_frames() {
-    check_handshake_and_frames(Version::HTTP_2).await;
+    check_handshake_and_frames(Version::HTTP_2, StatusCode::OK).await;
 }
 
-async fn check_handshake_and_frames(version: Version) {
+#[cfg(feature = "http2")]
+#[tokio::test]
+async fn http2_extended_connect_accepts_created() {
+    check_handshake_and_frames(Version::HTTP_2, StatusCode::CREATED).await;
+}
+
+async fn check_handshake_and_frames(version: Version, status: StatusCode) {
     let server = server::http_with_config(
         move |mut request| async move {
             assert_eq!(request.version(), version);
@@ -35,14 +41,15 @@ async fn check_handshake_and_frames(version: Version) {
             assert_eq!(headers[header::SEC_WEBSOCKET_VERSION], "13");
             assert_eq!(headers[header::SEC_WEBSOCKET_PROTOCOL], "echo");
 
-            let response = http::Response::builder().header(header::SEC_WEBSOCKET_PROTOCOL, "echo");
+            let response = http::Response::builder()
+                .status(status)
+                .header(header::SEC_WEBSOCKET_PROTOCOL, "echo");
             let response = if version == Version::HTTP_11 {
                 assert_eq!(request.method(), Method::GET);
                 assert_eq!(headers[header::CONNECTION], "upgrade");
                 assert_eq!(headers[header::UPGRADE], "websocket");
                 let accept = derive_accept_key(headers[header::SEC_WEBSOCKET_KEY].as_bytes());
                 response
-                    .status(StatusCode::SWITCHING_PROTOCOLS)
                     .header(header::CONNECTION, "upgrade")
                     .header(header::UPGRADE, "websocket")
                     .header(header::SEC_WEBSOCKET_ACCEPT, accept)
@@ -53,7 +60,7 @@ async fn check_handshake_and_frames(version: Version) {
                 assert!(!headers.contains_key(header::SEC_WEBSOCKET_KEY));
                 assert!(!headers.contains_key(header::CONNECTION));
                 assert!(!headers.contains_key(header::UPGRADE));
-                response.status(StatusCode::OK)
+                response
             };
 
             let upgrade = hyper::upgrade::on(&mut request);
@@ -87,6 +94,7 @@ async fn check_handshake_and_frames(version: Version) {
     };
     let response = request.protocols(["echo"]).send().await.unwrap();
     assert_eq!(response.version(), version);
+    assert_eq!(response.status(), status);
     let mut websocket = response.into_websocket().await.unwrap();
     assert_eq!(websocket.protocol().unwrap(), "echo");
     websocket.send(Message::text("hello")).await.unwrap();
