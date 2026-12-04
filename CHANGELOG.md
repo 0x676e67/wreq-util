@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/0x676e67/wreq-util/compare/wreq-util-v0.2.1...wreq-util-v0.2.2) - 2026-12-04
+
+### Added
+
+- *(emulate)* add Chrome 157 profile ([#136](https://github.com/0x676e67/wreq-util/pull/136))
+- *(ws)* export WebSocketExt and port the wreq examples
+- *(ws)* migrate WebSocket support from wreq
+- *(dns)* add DNS-over-HTTPS resolver ([#139](https://github.com/0x676e67/wreq-util/pull/139))
+- *(emulate)* add Firefox 152 and correct profile settings ([#122](https://github.com/0x676e67/wreq-util/pull/122))
+- *(emulate)* add Chrome 154 ([#120](https://github.com/0x676e67/wreq-util/pull/120))
+- *(emulate)* add Chrome 153 ([#115](https://github.com/0x676e67/wreq-util/pull/115))
+- *(emulate)* Add Chrome 150, 151, 152 ([#107](https://github.com/0x676e67/wreq-util/pull/107))
+
+### Fixed
+
+- *(ws)* match the upgrade token across Connection fields ([#149](https://github.com/0x676e67/wreq-util/pull/149))
+- *(ws)* accept all 2xx responses to HTTP/2 Extended CONNECT ([#148](https://github.com/0x676e67/wreq-util/pull/148))
+- *(ws)* match WebSocket URI schemes case-insensitively ([#147](https://github.com/0x676e67/wreq-util/pull/147))
+- *(ws)* use tungstenite with 32-bit frame length checks ([#146](https://github.com/0x676e67/wreq-util/pull/146))
+- *(ci)* align release baseline with published 0.2.1 ([#144](https://github.com/0x676e67/wreq-util/pull/144))
+- *(ci)* skip release semver checks for patched dependencies ([#143](https://github.com/0x676e67/wreq-util/pull/143))
+- *(dns)* make DoH fallback explicit ([#142](https://github.com/0x676e67/wreq-util/pull/142))
+- *(tests)* compare fingerprint JSON fields exactly ([#134](https://github.com/0x676e67/wreq-util/pull/134))
+- *(emulate)* preserve version-specific Chrome trust anchor configuration ([#121](https://github.com/0x676e67/wreq-util/pull/121))
+- *(emulate)* correct broken User-Agent literals (Edge, Firefox 139, Safari 17.2.1) ([#118](https://github.com/0x676e67/wreq-util/pull/118))
+- *(ci)* correct release-plz config path ([#116](https://github.com/0x676e67/wreq-util/pull/116))
+
+### Other
+
+- Merge pull request #140 from 0x676e67/feat/websocket-8-1403
+- *(deps)* bump taiki-e/install-action from 2.87.20 to 2.90.11 ([#141](https://github.com/0x676e67/wreq-util/pull/141))
+- *(ws)* use the public echo server in the HTTP/2 example
+- *(deps)* update zstd requirement from 0.13.3 to 0.14.3 ([#130](https://github.com/0x676e67/wreq-util/pull/130))
+- *(deps)* bump taiki-e/install-action from 2.85.5 to 2.87.20 ([#119](https://github.com/0x676e67/wreq-util/pull/119))
+- *(deps)* bump taiki-e/install-action from 2 to 2.85.5 ([#106](https://github.com/0x676e67/wreq-util/pull/106))
+- *(deps)* update brotli requirement from 8.0.2 to 9.0.0 ([#113](https://github.com/0x676e67/wreq-util/pull/113))
+- Update README.md
+- *(emulate)* port browser profiles and opt-in Chromium PKI ([#112](https://github.com/0x676e67/wreq-util/pull/112))
+- Update .gitignore
+- Rename release-plz.toml to .release-plz.toml
+- Rename rustfmt.toml to .rustfmt.toml
+
 ### Added
 
 - *(emulate)* Add Firefox 152 profile.
