@@ -128,6 +128,9 @@ define_enum!(
     Firefox150 => ("firefox_150", ff150::emulation),
     Firefox151 => ("firefox_151", ff151::emulation),
     Firefox152 => ("firefox_152", ff152::emulation),
+    Firefox154 => ("firefox_154", ff154::emulation),
+    Firefox155 => ("firefox_155", ff155::emulation),
+    Firefox162 => ("firefox_162", ff162::emulation),
 
     // Safari versions
     SafariIos17_2 => ("safari_ios_17.2", safari_ios_17_2::emulation),
