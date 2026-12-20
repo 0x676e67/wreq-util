@@ -268,3 +268,47 @@ fn firefox_tls_changes_from_152_to_162_land_in_one_step_each() {
     );
     assert_eq!(ff162.ech_grease, Some(EchGrease::Nss3127));
 }
+
+#[test]
+fn firefox_android_sends_geckoview_http2_settings() {
+    use wreq::IntoEmulation;
+    use wreq_util::{Platform, Profile};
+
+    let http2 = |profile, platform| {
+        Emulation::builder()
+            .profile(profile)
+            .platform(platform)
+            .build()
+            .into_emulation()
+            .http2_options
+            .unwrap()
+    };
+
+    for profile in [
+        Profile::Firefox135,
+        Profile::Firefox142,
+        Profile::Firefox149,
+        Profile::Firefox150,
+        Profile::Firefox152,
+        Profile::Firefox154,
+        Profile::Firefox155,
+        Profile::Firefox162,
+    ] {
+        let android = http2(profile, Platform::Android);
+        assert_eq!(android.header_table_size, Some(4096), "{profile:?}");
+        assert_eq!(android.initial_window_size, 32768, "{profile:?}");
+
+        for platform in [Platform::Windows, Platform::MacOS, Platform::Linux] {
+            let desktop = http2(profile, platform);
+            assert_eq!(
+                desktop.header_table_size,
+                Some(65536),
+                "{profile:?} {platform:?}"
+            );
+            assert_eq!(
+                desktop.initial_window_size, 131072,
+                "{profile:?} {platform:?}"
+            );
+        }
+    }
+}

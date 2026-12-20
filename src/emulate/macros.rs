@@ -195,17 +195,18 @@ macro_rules! standard_mod_generator {
 
             #[inline]
             pub fn emulation(emulation: Emulation) -> wreq::Emulation {
-                build_emulation(emulation.http2, ($headers)(&emulation))
+                build_emulation(emulation.http2, emulation.platform, ($headers)(&emulation))
             }
 
             pub fn build_emulation(
                 http2: bool,
+                platform: Platform,
                 default_headers: Option<HeaderMap>,
             ) -> wreq::Emulation {
                 build_standard_emulation(
                     stringify!($mod_name),
                     $tls_options,
-                    http2.then(|| $http2_options),
+                    http2.then(|| Http2ForPlatform::for_platform($http2_options, platform)),
                     default_headers,
                 )
             }
@@ -217,7 +218,7 @@ macro_rules! standard_mod_generator {
 
             #[inline]
             pub fn emulation(emulation: Emulation) -> wreq::Emulation {
-                $build_emulation(emulation.http2, ($headers)(&emulation))
+                $build_emulation(emulation.http2, emulation.platform, ($headers)(&emulation))
             }
         }
     };

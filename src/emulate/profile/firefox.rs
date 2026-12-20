@@ -127,7 +127,7 @@ mod_generator!(
 mod_generator!(
     ff135,
     tls_options!(4, CIPHER_LIST_1, CURVES_2, KEY_SHARES_2),
-    http2_options!(1),
+    http2_options!(1, Android = 4),
     header_initializer_with_zstd,
     [
         (
@@ -464,7 +464,7 @@ mod_generator!(
 mod_generator!(
     ff150,
     tls_options!(4, CIPHER_LIST_3, CURVES_2, KEY_SHARES_2),
-    http2_options!(1),
+    http2_options!(1, Android = 4),
     header_initializer_with_zstd_q09,
     [
         (
@@ -549,7 +549,7 @@ mod_generator!(
 mod_generator!(
     ff154,
     tls_options!(4, CIPHER_LIST_2, CURVES_2, KEY_SHARES_2),
-    http2_options!(1),
+    http2_options!(1, Android = 4),
     header_initializer_with_zstd_q09,
     [
         (
@@ -578,7 +578,7 @@ mod_generator!(
 mod_generator!(
     ff155,
     tls_options!(7, CIPHER_LIST_2, CURVES_2, KEY_SHARES_2),
-    http2_options!(1),
+    http2_options!(1, Android = 4),
     header_initializer_with_zstd_q09,
     [
         (
@@ -607,7 +607,7 @@ mod_generator!(
 mod_generator!(
     ff162,
     tls_options!(7, CIPHER_LIST_2, CURVES_3, KEY_SHARES_2),
-    http2_options!(1),
+    http2_options!(1, Android = 4),
     header_initializer_with_zstd_q09,
     [
         (
