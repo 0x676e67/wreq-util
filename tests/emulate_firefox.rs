@@ -112,6 +112,27 @@ test_emulation!(
     "6ea73faa8fc5aac76bded7bd238f6433"
 );
 
+test_emulation!(
+    test_firefox_154,
+    Emulation::Firefox154,
+    ["t13d1517h2_8daaf6152771_3cbfd9057e0d"],
+    "6ea73faa8fc5aac76bded7bd238f6433"
+);
+
+test_emulation!(
+    test_firefox_155,
+    Emulation::Firefox155,
+    ["t13d1517h2_8daaf6152771_3cbfd9057e0d"],
+    "6ea73faa8fc5aac76bded7bd238f6433"
+);
+
+test_emulation!(
+    test_firefox_162,
+    Emulation::Firefox162,
+    ["t13d1517h2_8daaf6152771_3cbfd9057e0d"],
+    "6ea73faa8fc5aac76bded7bd238f6433"
+);
+
 /// Firefox 147 changed the generated `Accept-Language` q-value: the list used to divide 1.0
 /// across its entries, giving `q=0.5` for two, and now decrements by 0.1 per entry, giving
 /// `q=0.9`. See Bugzilla 2000765, landed in mozilla-firefox 0e050ae5116d.
@@ -147,6 +168,9 @@ fn firefox_accept_language_matches_the_profile_version() {
         ("Firefox150", Emulation::Firefox150),
         ("Firefox151", Emulation::Firefox151),
         ("Firefox152", Emulation::Firefox152),
+        ("Firefox154", Emulation::Firefox154),
+        ("Firefox155", Emulation::Firefox155),
+        ("Firefox162", Emulation::Firefox162),
     ];
 
     for (profiles, expected) in [(PRE_147, "en-US,en;q=0.5"), (POST_147, "en-US,en;q=0.9")] {
@@ -193,4 +217,54 @@ fn firefox150_and_later_remove_the_ecdsa_aes128_cbc_cipher() {
         let tls = profile.into_emulation().tls_options.unwrap();
         assert_eq!(tls.cipher_list.unwrap(), expected, "{profile:?}");
     }
+}
+
+#[test]
+fn firefox_tls_changes_from_152_to_162_land_in_one_step_each() {
+    use wreq::{IntoEmulation, tls::EchGrease};
+
+    fn without(list: &str, removed: &[&str]) -> String {
+        list.split(':')
+            .filter(|item| !removed.contains(item))
+            .collect::<Vec<_>>()
+            .join(":")
+    }
+
+    let ff152 = Emulation::Firefox152.into_emulation().tls_options.unwrap();
+    let ff154 = Emulation::Firefox154.into_emulation().tls_options.unwrap();
+    let ff155 = Emulation::Firefox155.into_emulation().tls_options.unwrap();
+    let ff162 = Emulation::Firefox162.into_emulation().tls_options.unwrap();
+
+    let ciphers_152 = ff152.cipher_list.as_deref().unwrap();
+    let removed_cipher = "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA";
+    assert_eq!(ciphers_152.split(':').count(), 16);
+    assert!(
+        ciphers_152
+            .split(':')
+            .any(|cipher| cipher == removed_cipher)
+    );
+    assert_eq!(
+        ff154.cipher_list.as_deref().unwrap(),
+        without(ciphers_152, &[removed_cipher])
+    );
+    assert_eq!(ff154.curves_list, ff152.curves_list);
+    assert_eq!(ff154.ech_grease, Some(EchGrease::NssPre3127));
+
+    assert_eq!(ff155.cipher_list, ff154.cipher_list);
+    assert_eq!(ff155.curves_list, ff154.curves_list);
+    assert_eq!(ff155.ech_grease, Some(EchGrease::Nss3127));
+
+    let groups_155 = ff155.curves_list.as_deref().unwrap();
+    let removed_groups = ["ffdhe2048", "ffdhe3072"];
+    assert!(
+        removed_groups
+            .iter()
+            .all(|group| groups_155.split(':').any(|g| g == *group))
+    );
+    assert_eq!(ff162.cipher_list, ff155.cipher_list);
+    assert_eq!(
+        ff162.curves_list.as_deref().unwrap(),
+        without(groups_155, &removed_groups)
+    );
+    assert_eq!(ff162.ech_grease, Some(EchGrease::Nss3127));
 }
