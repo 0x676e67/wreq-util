@@ -27,6 +27,24 @@ use super::{
     compress::{BrotliCompressor, ZlibCompressor, ZstdCompressor},
 };
 
+trait Http2ForPlatform {
+    fn for_platform(self, platform: Platform) -> Http2Options;
+}
+
+impl Http2ForPlatform for Http2Options {
+    fn for_platform(self, _: Platform) -> Http2Options {
+        self
+    }
+}
+
+struct PerPlatform(fn(Platform) -> Http2Options);
+
+impl Http2ForPlatform for PerPlatform {
+    fn for_platform(self, platform: Platform) -> Http2Options {
+        (self.0)(platform)
+    }
+}
+
 fn build_standard_emulation(
     group: &'static str,
     tls_options: TlsOptions,

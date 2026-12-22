@@ -115,4 +115,10 @@ macro_rules! http2_options {
             .headers_priority(headers_priority!(1))
             .build()
     };
+    ($default:tt $(, $platform:ident = $variant:tt)+) => {
+        PerPlatform(|platform| match platform {
+            $(Platform::$platform => http2_options!($variant),)+
+            _ => http2_options!($default),
+        })
+    };
 }
