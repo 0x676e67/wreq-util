@@ -220,3 +220,10 @@ mod_generator!(
     header_initializer_for_18,
     "Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
 );
+
+mod_generator!(
+    safari27_3,
+    safari26::build_emulation,
+    header_initializer_for_27,
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15"
+);
