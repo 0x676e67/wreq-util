@@ -158,6 +158,7 @@ define_enum!(
     Safari26_2 => ("safari_26.2", safari26_2::emulation),
     Safari26_3 => ("safari_26.3", safari26_3::emulation),
     Safari26_4 => ("safari_26.4", safari26_4::emulation),
+    Safari27_3 => ("safari_27.3", safari27_3::emulation),
     SafariIPad26 => ("safari_ipad_26", safari_ipad_26::emulation),
     SafariIpad26_2 => ("safari_ipad_26.2", safari_ipad_26_2::emulation),
     SafariIos26 => ("safari_ios_26", safari_ios_26::emulation),
